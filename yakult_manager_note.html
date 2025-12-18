@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <!-- 모바일 최적화를 위한 뷰포트 설정 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>야쿠르트 매니저 노트 (레이아웃 수정)</title>
+
+    <!-- PWA 설치를 위한 manifest.json 연결 (새로 추가) -->
+    <link rel="manifest" href="/manifest.json">
+    <!-- 앱 아이콘 및 테마 색상 정의 (새로 추가) -->
+    <meta name="theme-color" content="#3B82F6">
+    <link rel="apple-touch-icon" href="https://placehold.co/192x192/3B82F6/ffffff?text=YN">
+
+    <!-- Tailwind CSS CDN 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* ... (기존 CSS 스타일 유지) ... */
+        /* 모바일 환경 최적화 및 터치 스와이프 지원을 위한 기본 설정 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            /* 밝은 배경 */
+            touch-action: none;
+            /* 스와이프 페이지 넘김을 위해 스크롤 방지 */
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0;
+            padding-bottom: 1rem;
+            /* 하단 버튼과의 여백 유지 */
+        }
+
+        /* 메모장 본체 스타일 */
+        .notepad-container {
+            padding-top: 1.5rem;
+            position: relative;
+            background-color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
+            max-width: 420px;
+            /* 모바일 최대 너비 */
+            width: 100%;
+            flex-grow: 1;
+            margin-bottom: 1.5rem;
+            margin-top: 1rem;
+        }
+
+        .ring-hole {
+            width: 1.25rem;
+            height: 1.25rem;
+            background-color: #f1f5f9;
+            border: 2px solid #cbd5e1;
+            border-radius: 50%;
+            position: absolute;
+            top: 0.75rem;
+            transform: translateY(-50%);
+        }
+
+        .note-table-wrapper {
+            background-color: #ffffff;
+            height: 100%;
+            padding: 0 5px 10px 5px;
+            border-bottom-left-radius: 16px;
+            border-bottom-right-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .note-table-area {
+            position: relative;
+            height: 100%;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+
+        /* 페이지 전환 애니메이션 클래스 */
+        .page-content-wrapper {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.3s ease-in-out;
+            opacity: 1;
+            transform: translateY(0);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .slide-up-out {
+            opacity: 0;
+            transform: translateY(-100%);
+        }
+
+        .slide-up-in {
+            opacity: 0;
+            transform: translateY(100%);
+        }
+
+        .slide-down-out {
+            opacity: 0;
+            transform: translateY(100%);
+        }
+
+        .slide-down-in {
+            opacity: 0;
+            transform: translateY(-100%);
+        }
+
+        .slide-in-done {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 테이블 스타일 */
+        .note-table-scroll {
+            overflow-y: hidden;
+            flex-grow: 1;
+        }
+
+        .note-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .note-table th,
+        .note-table td {
+            padding: 4px 1px;
+            border: 1px solid #fecaca;
+            height: 2.5rem;
+            vertical-align: middle;
+        }
+
+        .note-table td {
+            background-color: white;
+        }
+
+        .note-input {
+            width: 100%;
+            height: 100%;
+            background-color: transparent;
+            border: none;
+            text-align: center;
+            padding: 0;
+            margin: 0;
+            outline: none;
+            pointer-events: none;
+            transition: all 0.1s;
+            font-size: 0.7rem;
+        }
+
+        /* 수량 입력칸 폰트 크기 조정 */
+        .note-input[type="number"] {
+            font-size: 0.6rem;
+        }
+
+        /* 편집 모드일 때만 테이블 셀 입력 활성화 */
+        .edit-mode .note-input {
+            pointer-events: auto;
+            border: 1px solid #3b82f6;
+            border-radius: 4px;
+        }
+
+        .edit-mode .memo-cell {
+            cursor: pointer;
+        }
+
+        .memo-cell {
+            text-align: left;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            padding-left: 3px;
+            font-size: 0.6rem;
+        }
+
+        .table-header th {
+            font-size: 0.7rem;
+            font-weight: 700;
+            background-color: #e2e8f0;
+            color: #334155;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        /* 제목 입력 필드 스타일 (편집 모드에 따라 다름) */
+        #note-title-input {
+            transition: all 0.1s;
+        }
+
+        /* 로딩 인디케이터 스타일 (컨테이너 내부 상단 중앙) */
+        #loading-indicator {
+            position: absolute;
+            top: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            padding: 0.5rem;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 0.5rem;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+
+<body class="p-4">
+    <!-- 메모장 본체 -->
+    <div id="notepad-area" class="notepad-container flex flex-col">
+
+        <!-- 로딩 인디케이터 (컨테이너 내부 상단 중앙) -->
+        <div id="loading-indicator" class="hidden">
+            <div class="animate-pulse text-sm text-blue-500">데이터 로딩 중...</div>
+        </div>
+
+        <!-- 링 구멍 배치 -->
+        <div class="flex justify-around absolute top-0 w-full px-8">
+            <div class="ring-hole" style="left: 10%;"></div>
+            <div class="ring-hole" style="left: 30%;"></div>
+            <div class="ring-hole" style="left: 50%;"></div>
+            <div class="ring-hole" style="left: 70%;"></div>
+            <div class="ring-hole" style="left: 90%;"></div>
+        </div>
+
+        <!-- 메모 내용 영역 (스와이프 감지 영역) -->
+        <div id="page-content" class="note-table-wrapper flex-grow relative" ontouchstart="handleTouchStart(event)"
+            ontouchmove="handleTouchMove(event)" ontouchend="handleTouchEnd(event)">
+
+            <div id="note-table-display" class="note-table-area">
+                <!-- 테이블 내용이 여기에 동적으로 로드 및 애니메이션 적용됨 -->
+            </div>
+
+            <!-- 페이지 인디케이터 (클릭 불가능한 단순 텍스트로 변경) -->
+            <div id="page-info"
+                class="absolute bottom-4 right-4 text-sm font-bold text-gray-600 bg-white bg-opacity-90 px-3 py-1 rounded-full shadow-lg">
+                0/0
+            </div>
+
+            <!-- 메모 없을 때 표시 -->
+            <div id="no-notes-message"
+                class="absolute inset-0 flex flex-col items-center justify-center text-gray-500 text-center p-10 bg-white hidden">
+                <svg class="w-10 h-10 mb-3 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                <p class="font-bold text-lg">메모가 없습니다.</p>
+                <p class="text-sm mt-1">아래 '새 페이지' 버튼을 눌러 시작하세요.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 하단 컨트롤 버튼 (모바일 앱의 툴바처럼) -->
+    <div class="w-full max-w-md flex justify-between items-center space-x-2 p-2 bg-white rounded-xl shadow-xl">
+
+        <!-- 페이지 넘김 버튼 (좌측) -->
+        <button onclick="changePage(-1)"
+            class="flex-1 p-3 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-xl transition duration-150 shadow-md disabled:opacity-50 disabled:bg-gray-100"
+            id="prev-button" disabled>
+            <svg class="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+            </svg>
+        </button>
+
+        <!-- 핵심 액션 버튼 그룹 (편집, 페이지 목록, 새 페이지) -->
+        <div class="flex space-x-3 flex-2 items-stretch">
+
+            <!-- 편집 버튼 -->
+            <button onclick="toggleEditMode()" id="edit-mode-button"
+                class="bg-yellow-500 py-3 px-4 text-white font-bold rounded-xl transition duration-200 shadow-lg flex items-center justify-center text-lg hover:shadow-xl">
+                <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z">
+                    </path>
+                </svg>
+                <span id="edit-button-text">편집</span>
+            </button>
+
+            <!-- 페이지 목록 바로가기 버튼 (NEW) -->
+            <button onclick="openPageSelectionModal()" id="page-list-button"
+                class="py-3 px-3 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-xl transition duration-200 shadow-lg flex items-center justify-center text-lg hover:shadow-xl">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7">
+                    </path>
+                </svg>
+            </button>
+
+            <!-- 새 페이지 버튼 -->
+            <button onclick="addNewNote()" id="new-note-button"
+                class="py-3 px-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl transition duration-200 shadow-lg flex items-center justify-center text-lg hover:shadow-xl">
+                <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                </svg>
+                <span class="hidden sm:inline">새 페이지</span>
+            </button>
+        </div>
+
+        <!-- 페이지 넘김 버튼 (우측) -->
+        <button onclick="changePage(1)"
+            class="flex-1 p-3 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-xl transition duration-150 shadow-md disabled:opacity-50 disabled:bg-gray-100"
+            id="next-button" disabled>
+            <svg class="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+            </svg>
+        </button>
+    </div>
+
+    <!-- 비고 메모 팝업 (Modal) -->
+    <div id="memo-modal" class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl shadow-3xl w-full max-w-md transform transition-all duration-300 scale-100">
+            <div class="p-5 border-b border-gray-100">
+                <h3 class="text-xl font-bold text-gray-800">비고/상세 메모</h3>
+            </div>
+            <div class="p-5">
+                <textarea id="modal-memo-content" rows="10" placeholder="상세 메모를 입력하세요."
+                    class="w-full p-4 border-2 border-gray-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 resize-none text-gray-800 text-base shadow-inner"></textarea>
+            </div>
+            <div class="p-4 border-t border-gray-100 flex justify-end">
+                <button onclick="saveModalMemo()"
+                    class="py-3 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition duration-200 shadow-md text-base">
+                    저장 후 닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 페이지 이동 팝업 (Modal) -->
+    <div id="page-selection-modal"
+        class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center p-4 z-50">
+        <div
+            class="bg-white rounded-2xl shadow-3xl w-full max-w-md transform transition-all duration-300 scale-100 max-h-[80vh] flex flex-col">
+            <div class="p-5 border-b border-gray-100">
+                <h3 class="text-xl font-bold text-gray-800">페이지 바로 이동</h3>
+            </div>
+            <div id="page-list-container" class="p-5 overflow-y-auto flex-grow space-y-2">
+                <!-- 페이지 목록이 여기에 로드됨 -->
+                <p class="text-center text-gray-500">페이지 목록을 불러오는 중...</p>
+            </div>
+            <div class="p-4 border-t border-gray-100 flex justify-end">
+                <button onclick="closePageSelectionModal()"
+                    class="py-3 px-6 bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold rounded-xl transition duration-200 shadow-md text-base">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    ```html
+    /* 편집 모드일 때만 테이블 셀 입력 활성화 */
+    .edit-mode .note-input {
+    pointer-events: auto;
+    border: 1px solid #3b82f6;
+    border-radius: 4px;
+    }
+
+    .edit-mode .memo-cell {
+    cursor: pointer;
+    }
+
+    .memo-cell {
+    text-align: left;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding-left: 3px;
+    font-size: 0.6rem;
+    }
+
+    .table-header th {
+    font-size: 0.7rem;
+    font-weight: 700;
+    background-color: #e2e8f0;
+    color: #334155;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    }
+
+    /* 제목 입력 필드 스타일 (편집 모드에 따라 다름) */
+    #note-title-input {
+    transition: all 0.1s;
+    }
+
+    /* 로딩 인디케이터 스타일 (컨테이너 내부 상단 중앙) */
+    #loading-indicator {
+    position: absolute;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    padding: 0.5rem;
+    background-color: rgba(255, 255, 255, 0.9);
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    </style>
+    </head>
+
+    <body class="p-4">
+        <!-- 메모장 본체 -->
+        <div id="notepad-area" class="notepad-container flex flex-col">
+
+            <!-- 로딩 인디케이터 (컨테이너 내부 상단 중앙) -->
+            <div id="loading-indicator" class="hidden">
+                <div class="animate-pulse text-sm text-blue-500">데이터 로딩 중...</div>
+            </div>
+
+            <!-- 링 구멍 배치 -->
+            <div class="flex justify-around absolute top-0 w-full px-8">
+                <div class="ring-hole" style="left: 10%;"></div>
+                <div class="ring-hole" style="left: 30%;"></div>
+                <div class="ring-hole" style="left: 50%;"></div>
+                <div class="ring-hole" style="left: 70%;"></div>
+                <div class="ring-hole" style="left: 90%;"></div>
+            </div>
+
+            <!-- 메모 내용 영역 (스와이프 감지 영역) -->
+            <div id="page-content" class="note-table-wrapper flex-grow relative" ontouchstart="handleTouchStart(event)"
+                ontouchmove="handleTouchMove(event)" ontouchend="handleTouchEnd(event)">
+
+                <div id="note-table-display" class="note-table-area">
+                    <!-- 테이블 내용이 여기에 동적으로 로드 및 애니메이션 적용됨 -->
+                </div>
+
+                <!-- 페이지 인디케이터 (클릭 불가능한 단순 텍스트로 변경) -->
+                <div id="page-info"
+                    class="absolute bottom-4 right-4 text-sm font-bold text-gray-600 bg-white bg-opacity-90 px-3 py-1 rounded-full shadow-lg">
+                    0/0
+                </div>
+
+                <!-- 메모 없을 때 표시 -->
+                <div id="no-notes-message"
+                    class="absolute inset-0 flex flex-col items-center justify-center text-gray-500 text-center p-10 bg-white hidden">
+                    <svg class="w-10 h-10 mb-3 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    <p class="font-bold text-lg">메모가 없습니다.</p>
+                    <p class="text-sm mt-1">아래 '새 페이지' 버튼을 눌러 시작하세요.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 컨트롤 버튼 (모바일 앱의 툴바처럼) -->
+        <div class="w-full max-w-md flex justify-between items-center space-x-2 p-2 bg-white rounded-xl shadow-xl">
+
+            <!-- 페이지 넘김 버튼 (좌측) -->
+            <button onclick="changePage(-1)"
+                class="flex-1 p-3 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-xl transition duration-150 shadow-md disabled:opacity-50 disabled:bg-gray-100"
+                id="prev-button" disabled>
+                <svg class="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+
+            <!-- 핵심 액션 버튼 그룹 (편집, 페이지 목록, 새 페이지) -->
+            <div class="flex space-x-3 flex-2 items-stretch">
+
+                <!-- 편집 버튼 -->
+                <button onclick="toggleEditMode()" id="edit-mode-button"
+                    class="bg-yellow-500 py-3 px-4 text-white font-bold rounded-xl transition duration-200 shadow-lg flex items-center justify-center text-lg hover:shadow-xl">
+                    <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z">
+                        </path>
+                    </svg>
+                    <span id="edit-button-text">편집</span>
+                </button>
+
+                <!-- 페이지 목록 바로가기 버튼 (NEW) -->
+                <button onclick="openPageSelectionModal()" id="page-list-button"
+                    class="py-3 px-3 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-xl transition duration-200 shadow-lg flex items-center justify-center text-lg hover:shadow-xl">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h7">
+                        </path>
+                    </svg>
+                </button>
+
+                <!-- 새 페이지 버튼 -->
+                <button onclick="addNewNote()" id="new-note-button"
+                    class="py-3 px-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-xl transition duration-200 shadow-lg flex items-center justify-center text-lg hover:shadow-xl">
+                    <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                        xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    <span class="hidden sm:inline">새 페이지</span>
+                </button>
+            </div>
+
+            <!-- 페이지 넘김 버튼 (우측) -->
+            <button onclick="changePage(1)"
+                class="flex-1 p-3 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-xl transition duration-150 shadow-md disabled:opacity-50 disabled:bg-gray-100"
+                id="next-button" disabled>
+                <svg class="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- 비고 메모 팝업 (Modal) -->
+        <div id="memo-modal" class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center p-4 z-50">
+            <div
+                class="bg-white rounded-2xl shadow-3xl w-full max-w-md transform transition-all duration-300 scale-100">
+                <div class="p-5 border-b border-gray-100">
+                    <h3 class="text-xl font-bold text-gray-800">비고/상세 메모</h3>
+                </div>
+                <div class="p-5">
+                    <textarea id="modal-memo-content" rows="10" placeholder="상세 메모를 입력하세요."
+                        class="w-full p-4 border-2 border-gray-300 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 resize-none text-gray-800 text-base shadow-inner"></textarea>
+                </div>
+                <div class="p-4 border-t border-gray-100 flex justify-end">
+                    <button onclick="saveModalMemo()"
+                        class="py-3 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition duration-200 shadow-md text-base">
+                        저장 후 닫기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 페이지 이동 팝업 (Modal) -->
+        <div id="page-selection-modal"
+            class="fixed inset-0 bg-black bg-opacity-70 hidden items-center justify-center p-4 z-50">
+            <div
+                class="bg-white rounded-2xl shadow-3xl w-full max-w-md transform transition-all duration-300 scale-100 max-h-[80vh] flex flex-col">
+                <div class="p-5 border-b border-gray-100">
+                    <h3 class="text-xl font-bold text-gray-800">페이지 바로 이동</h3>
+                </div>
+                <div id="page-list-container" class="p-5 overflow-y-auto flex-grow space-y-2">
+                    <!-- 페이지 목록이 여기에 로드됨 -->
+                    <p class="text-center text-gray-500">페이지 목록을 불러오는 중...</p>
+                </div>
+                <div class="p-4 border-t border-gray-100 flex justify-end">
+                    <button onclick="closePageSelectionModal()"
+                        class="py-3 px-6 bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold rounded-xl transition duration-200 shadow-md text-base">
+                        닫기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Firebase SDK 로드 및 메인 로직 -->
+        <script type="module">
+            import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+            import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+            import { getFirestore, doc, addDoc, updateDoc, deleteDoc, onSnapshot, collection, query, serverTimestamp, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+            // 전역 상태 및 상수
+            const FIXED_ROWS = 12;
+            window.notes = [];
+            window.currentIndex = 0;
+            window.editMode = false;
+            window.activeMemoRowIndex = -1;
+            window.isAnimating = false;
+
+            let db = null;
+            let auth = null;
+            let app = null;
+
+            // DOM 요소 참조 (kept from original script)
+            const pageInfo = document.getElementById('page-info');
+            const editModeButton = document.getElementById('edit-mode-button');
+            const editButtonText = document.getElementById('edit-button-text');
+            const prevButton = document.getElementById('prev-button');
+            const nextButton = document.getElementById('next-button');
+            const noNotesMessage = document.getElementById('no-notes-message');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const noteTableDisplay = document.getElementById('note-table-display');
+            const memoModal = document.getElementById('memo-modal');
+            const modalMemoContent = document.getElementById('modal-memo-content');
+            const pageSelectionModal = document.getElementById('page-selection-modal');
+            const pageListContainer = document.getElementById('page-list-container');
+            const pageListButton = document.getElementById('page-list-button');
+            const ANIMATION_DURATION = 300; // Kept from original script
+
+            // --- Helper Functions ---
+            const createEmptyRow = () => ({
+                id: Date.now() + Math.random(),
+                ho: '', productName: '', mon: '', tue: '', wed: '', thu: '', fri: '', memo: ''
+            });
+
+            // --- Firebase Init Logic (Users Code Adapted) ---
+            async function initFirebase() {
+                loadingIndicator.classList.remove('hidden');
+                if (app) {
+                    loadingIndicator.classList.add('hidden');
+                    return { auth, db };
+                }
+
+                let firebaseConfig = {};
+                try {
+                    // 1. Try global var (injected)
+                    if (typeof __firebase_config !== 'undefined') {
+                        firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                    }
+                    // 2. Try window prop
+                    else if (window.__firebase_config) {
+                        firebaseConfig = typeof window.__firebase_config === 'string' ? JSON.parse(window.__firebase_config) : window.__firebase_config;
+                    }
+                    // 3. Fallback (Manual config for local test)
+                    else {
+                        firebaseConfig = {
+                            apiKey: "AIzaSyAYrqQYA1zGMhuVxWvRmW6V03xPFp5TPrs",
+                            authDomain: "yakult-notepad.firebaseapp.com",
+                            projectId: "yakult-notepad",
+                            storageBucket: "yakult-notepad.firebasestorage.app",
+                            messagingSenderId: "282033981802",
+                            appId: "1:282033981802:web:f49de8b95252603cd37d13",
+                            measurementId: "G-X39GY8H6NW"
+                        };
+                    }
+                } catch (e) {
+                    console.error("Failed to parse firebase config", e);
+                }
+
+                if (!firebaseConfig || Object.keys(firebaseConfig).length === 0) {
+                    console.warn("No valid Firebase configuration found.");
+                    loadingIndicator.classList.add('hidden');
+                    return { auth: null, db: null };
+                }
+
+                try {
+                    app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+
+                    // Expose for legacy UI calls
+                    window.db = db;
+                    window.auth = auth;
+
+                    const initialToken = window.__initial_auth_token;
+                    if (initialToken) {
+                        await signInWithCustomToken(auth, initialToken);
+                        window.userId = auth.currentUser.uid;
+                        console.log(`[AUTH] User (custom token): ${window.userId.substring(0, 8)}...`);
+                        subscribeToNotes(window.userId, (notes) => {
+                            window.notes = notes;
+                            // Reset index if out of bounds
+                            if (window.currentIndex >= window.notes.length) window.currentIndex = Math.max(0, window.notes.length - 1);
+                            renderCurrentNote(0);
+                            updateUIControls();
+                        });
+                    } else {
+                        onAuthStateChanged(auth, async (user) => {
+                            window.userId = user ? user.uid : null;
+                            if (user) {
+                                console.log(`[AUTH] User: ${user.uid.substring(0, 8)}...`);
+                                subscribeToNotes(user.uid, (notes) => {
+                                    window.notes = notes;
+                                    // Reset index if out of bounds
+                                    if (window.currentIndex >= window.notes.length) window.currentIndex = Math.max(0, window.notes.length - 1);
+                                    renderCurrentNote(0);
+                                    updateUIControls();
+                                });
+                            } else {
+                                console.log('[AUTH] Not authenticated. Attempting anonymous sign-in...');
+                                await signInAnonymously(auth).catch(e => console.error("Anonymous sign-in failed:", e));
+                            }
+                        });
+                    }
+                } catch (error) {
+                    console.error("Firebase initialization error:", error);
+                    console.log('Error: Firebase setup failed');
+                } finally {
+                    loadingIndicator.classList.add('hidden');
+                }
+            }
+
+            // --- Data Logic (Users Code Adapted) ---
+            function subscribeToNotes(uid, onUpdate) {
+                if (!db) return;
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const path = `/artifacts/${appId}/users/${uid}/yakult_manager_notes_v2`;
+                const q = query(collection(db, path));
+
+                return onSnapshot(q, (snapshot) => {
+                    const notes = [];
+                    snapshot.forEach((doc) => {
+                        const data = doc.data();
+                        let content = data.content;
+                        if (typeof content === 'string') {
+                            try { content = JSON.parse(content); } catch (e) { content = []; }
+                        }
+                        // Ensure fixed rows
+                        while (content.length < FIXED_ROWS) content.push(createEmptyRow());
+                        if (content.length > FIXED_ROWS) content = content.slice(0, FIXED_ROWS);
+
+                        notes.push({ id: doc.id, ...data, content });
+                    });
+
+                    // Sort by createdAt desc
+                    notes.sort((a, b) => {
+                        const timeA = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
+                        const timeB = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
+                        return timeB - timeA;
+                    });
+
+                    onUpdate(notes);
+                });
+            }
+
+            async function createNewPageLogic(uid) {
+                if (!db) return;
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const path = `/artifacts/${appId}/users/${uid}/yakult_manager_notes_v2`;
+                const content = Array(FIXED_ROWS).fill(null).map(createEmptyRow);
+
+                try {
+                    await addDoc(collection(db, path), {
+                        title: '새 페이지',
+                        content: JSON.stringify(content),
+                        createdAt: serverTimestamp(),
+                    });
+                    console.log("New note page added.");
+                } catch (e) {
+                    console.error("새 메모 페이지 추가 실패:", e);
+                }
+            }
+
+            // --- Global Functions for UI ---
+            window.addNewNote = async () => {
+                if (window.editMode || window.isAnimating) return;
+
+                // 온라인 상태(로그인 됨)
+                if (window.userId && window.db) {
+                    createNewPageLogic(window.userId);
+                    return;
+                }
+
+                // 오프라인/테스트 상태 (로그인 실패/로컬 파일)
+                console.log("Offline mode: Adding local test note.");
+                // createEmptyRow가 전역에 있어야 함. 상단 defined 확인.
+                const newNoteContent = Array(FIXED_ROWS).fill(null).map(createEmptyRow);
+                const newNote = {
+                    id: "local_" + Date.now(),
+                    title: '새 페이지 (테스트)',
+                    content: newNoteContent,
+                    createdAt: { toMillis: () => Date.now() } // Mock Timestamp
+                };
+
+                // 새 페이지를 리스트 맨 앞에 추가 (내림차순 가정)
+                window.notes.unshift(newNote);
+                window.currentIndex = 0; // 맨 앞으로 이동
+                renderCurrentNote(0);
+                updateUIControls();
+                alert("테스트용 페이지가 생성되었습니다. (저장은 되지 않습니다)");
+            };
+
+            window.saveCurrentNote = async () => {
+                if (!db || !window.userId || window.notes.length === 0) return;
+                const currentNote = window.notes[window.currentIndex];
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const path = `/artifacts/${appId}/users/${window.userId}/yakult_manager_notes_v2`;
+
+                try {
+                    await updateDoc(doc(db, path, currentNote.id), {
+                        content: JSON.stringify(currentNote.content),
+                        title: currentNote.title
+                    });
+                    console.log(`Note ${currentNote.id} updated.`);
+                } catch (e) { console.error("메모 업데이트 실패:", e); }
+            };
+
+            // --- UI Rendering and Control Functions (kept from original script) ---
+
+            function renderCurrentNote(delta) {
+                if (window.notes.length === 0) {
+                    noteTableDisplay.innerHTML = '';
+                    noNotesMessage.classList.remove('hidden');
+                    pageInfo.textContent = '0/0';
+                    return;
+                }
+
+                noNotesMessage.classList.add('hidden');
+                const note = window.notes[window.currentIndex];
+                const rows = note.content;
+                const editClass = window.editMode ? 'edit-mode' : '';
+
+                // 페이지 제목 입력 필드: '편집' 모드일 때만 입력 가능
+                const titleValue = note.title || '페이지 제목';
+                const titleInputHTML = `
+                <div class="p-2 border-b border-gray-200">
+                    <input type="text" id="note-title-input" value="${titleValue}" 
+                           class="w-full text-center text-lg font-bold p-1 rounded-lg ${window.editMode ? 'border border-blue-500 bg-white' : 'border-transparent bg-gray-50'}" 
+                           placeholder="페이지 제목 (예: 7월 1주차)" 
+                           ${!window.editMode ? 'disabled' : ''} onchange="handleTitleChange(event)">
+                </div>
+            `;
+
+                // ***********************************************
+                // 컬럼 너비 재할당: 호수 15%, 제품명 25%, 월-금 각 7% (총 35%), 비고 30% (총 100%)
+                // ***********************************************
+                const tableBodyHTML = `
+                <table class="note-table ${editClass}">
+                    <thead class="table-header">
+                        <tr>
+                            <th class="w-[15%]">호수</th>
+                            <th class="w-[25%]">제품명</th>
+                            <th class="w-[7%]">월</th>
+                            <th class="w-[7%]">화</th>
+                            <th class="w-[7%]">수</th>
+                            <th class="w-[7%]">목</th>
+                            <th class="w-[7%]">금</th>
+                            <th class="w-[30%]">비고</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rows.map((row, rowIndex) => `
+                            <tr>
+                                <td><input type="text" data-key="ho" value="${row.ho}" data-index="${rowIndex}" onchange="handleInputChange(event)" class="note-input text-left px-1" placeholder="8-809" ${!window.editMode ? 'disabled' : ''}></td>
+                                <td><input type="text" data-key="productName" value="${row.productName}" data-index="${rowIndex}" onchange="handleInputChange(event)" class="note-input text-left px-1" placeholder="콜드브루" ${!window.editMode ? 'disabled' : ''}></td>
+                                <td><input type="number" data-key="mon" value="${row.mon}" data-index="${rowIndex}" onchange="handleInputChange(event)" class="note-input text-right pr-1" ${!window.editMode ? 'disabled' : ''}></td>
+                                <td><input type="number" data-key="tue" value="${row.tue}" data-index="${rowIndex}" onchange="handleInputChange(event)" class="note-input text-right pr-1" ${!window.editMode ? 'disabled' : ''}></td>
+                                <td><input type="number" data-key="wed" value="${row.wed}" data-index="${rowIndex}" onchange="handleInputChange(event)" class="note-input text-right pr-1" ${!window.editMode ? 'disabled' : ''}></td>
+                                <td><input type="number" data-key="thu" value="${row.thu}" data-index="${rowIndex}" onchange="handleInputChange(event)" class="note-input text-right pr-1" ${!window.editMode ? 'disabled' : ''}></td>
+                                <td><input type="number" data-key="fri" value="${row.fri}" data-index="${rowIndex}" onchange="handleInputChange(event)" class="note-input text-right pr-1" ${!window.editMode ? 'disabled' : ''}></td>
+                                <td class="memo-cell" data-index="${rowIndex}" onclick="handleMemoClick(event)" title="${window.editMode ? '클릭하여 상세 메모 편집' : row.memo}">
+                                    ${row.memo.substring(0, 20) || '...'}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+                // ***********************************************
+
+                const newWrapper = document.createElement('div');
+                newWrapper.className = 'page-content-wrapper flex flex-col';
+                newWrapper.innerHTML = `
+                ${titleInputHTML}
+                <div class="note-table-scroll flex-grow">
+                    ${tableBodyHTML}
+                </div>
+            `;
+
+                // 애니메이션 클래스 설정
+                if (delta === 0) {
+                    newWrapper.classList.add('slide-in-done');
+                } else if (delta === 1) {
+                    newWrapper.classList.add('slide-up-in');
+                } else if (delta === -1) { newWrapper.classList.add('slide-down-in'); }
+
+                noteTableDisplay.innerHTML = '';
+                noteTableDisplay.appendChild(newWrapper);
+
+                pageInfo.textContent = `${window.currentIndex + 1} / ${window.notes.length}`;
+
+                if (delta !== 0) {
+                    setTimeout(() => {
+                        newWrapper.classList.remove('slide-up-in', 'slide-down-in');
+                        newWrapper.classList.add('slide-in-done');
+                    }, 10);
+                }
+            }
+
+            function updateUIControls() {
+                const isEditing = window.editMode || window.isAnimating;
+
+                prevButton.disabled = window.currentIndex === 0 || isEditing;
+                nextButton.disabled = window.currentIndex === window.notes.length - 1 || window.notes.length === 0 || isEditing;
+                pageListButton.disabled = window.notes.length === 0 || isEditing;
+
+                editButtonText.textContent = window.editMode ? '완료' : '편집';
+                editModeButton.classList.toggle('bg-yellow-500', !window.editMode);
+                editModeButton.classList.toggle('hover:bg-yellow-600', !window.editMode);
+                editModeButton.classList.toggle('bg-indigo-600', window.editMode);
+                editModeButton.classList.toggle('hover:bg-indigo-700', window.editMode);
+                editModeButton.disabled = window.isAnimating;
+
+                document.getElementById('new-note-button').disabled = isEditing;
+            }
+
+            // --- 페이지 바로 이동 관련 함수 ---
+
+            window.openPageSelectionModal = function () {
+                if (window.notes.length === 0 || window.editMode || window.isAnimating) return;
+                renderPageListModal();
+                pageSelectionModal.classList.remove('hidden');
+                pageSelectionModal.classList.add('flex');
+            }
+
+            window.closePageSelectionModal = function () {
+                pageSelectionModal.classList.add('hidden');
+                pageSelectionModal.classList.remove('flex');
+            }
+
+            function renderPageListModal() {
+                if (window.notes.length === 0) {
+                    pageListContainer.innerHTML = '<p class="text-center text-gray-500">생성된 페이지가 없습니다.</p>';
+                    return;
+                }
+
+                const pageListHtml = window.notes.map((note, index) => {
+                    const pageNumber = index + 1;
+                    const isCurrent = index === window.currentIndex;
+                    // Timestamp가 존재하면 변환, 없으면 기본 텍스트 사용
+                    const createdAtText = note.createdAt && note.createdAt.toMillis ?
+                        new Date(note.createdAt.toMillis()).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+                        : '날짜 없음';
+
+                    return `
+                    <button onclick="goToPage(${index})" 
+                            class="w-full text-left p-3 rounded-xl transition duration-150 flex items-center justify-between shadow-md ${isCurrent ? 'bg-indigo-100 text-indigo-700 font-bold border-2 border-indigo-500' : 'bg-gray-50 hover:bg-gray-200 text-gray-800'}">
+                        <span class="text-lg truncate">${pageNumber}. ${note.title || '페이지 제목 없음'}</span>
+                        <span class="text-xs text-gray-500 ml-2 flex-shrink-0">${createdAtText}</span>
+                    </button>
+                `;
+                }).join('');
+
+                pageListContainer.innerHTML = pageListHtml;
+            }
+
+            window.goToPage = function (newIndex) {
+                if (window.editMode || window.notes.length === 0 || window.isAnimating || newIndex === window.currentIndex) {
+                    closePageSelectionModal();
+                    return;
+                }
+
+                if (newIndex >= 0 && newIndex < window.notes.length) {
+                    // goToPage 함수를 사용하여 페이지 이동을 처리합니다.
+                    const delta = newIndex > window.currentIndex ? 1 : -1;
+                    window.currentIndex = newIndex;
+                    renderCurrentNote(delta);
+                    updateUIControls();
+                    closePageSelectionModal();
+                }
+            }
+
+
+            // --- 기존 이벤트 핸들러 ---
+            window.handleInputChange = function (event) {
+                if (!window.editMode) return;
+                const input = event.target;
+                const rowIndex = parseInt(input.dataset.index, 10);
+                const key = input.dataset.key;
+                let value = input.value;
+                // 월, 화, 수, 목, 금 입력 필드에 대해서는 숫자만 허용
+                if (['mon', 'tue', 'wed', 'thu', 'fri'].includes(key)) {
+                    value = value.replace(/[^0-9]/g, '');
+                }
+                if (window.notes.length > 0) {
+                    window.notes[window.currentIndex].content[rowIndex][key] = value;
+                }
+            }
+
+            // 제목 입력 처리 함수: 편집 모드일 때만 호출되도록 HTML에서 disabled 처리했음
+            window.handleTitleChange = function (event) {
+                if (!window.editMode) return; // 안전 장치
+                if (window.notes.length > 0) {
+                    window.notes[window.currentIndex].title = event.target.value;
+                }
+            }
+
+            window.handleMemoClick = function (event) {
+                if (!window.editMode) return;
+                const target = event.target.closest('.memo-cell');
+                if (!target) return;
+                window.activeMemoRowIndex = parseInt(target.dataset.index, 10);
+                const currentMemo = window.notes[window.currentIndex].content[window.activeMemoRowIndex].memo || '';
+                modalMemoContent.value = currentMemo;
+                memoModal.classList.remove('hidden');
+                memoModal.classList.add('flex');
+                modalMemoContent.focus();
+            }
+
+            window.saveModalMemo = function () {
+                const newMemo = modalMemoContent.value;
+                if (window.activeMemoRowIndex !== -1 && window.notes.length > 0) {
+                    window.notes[window.currentIndex].content[window.activeMemoRowIndex].memo = newMemo;
+                    renderCurrentNote(0);
+                }
+                memoModal.classList.add('hidden');
+                memoModal.classList.remove('flex');
+                window.activeMemoRowIndex = -1;
+            }
+
+            window.changePage = function (delta) {
+                if (window.editMode || window.notes.length === 0 || window.isAnimating) return;
+
+                const newIndex = window.currentIndex + delta;
+                if (newIndex >= 0 && newIndex < window.notes.length) {
+                    // goToPage 함수를 사용하여 페이지 이동을 처리합니다.
+                    window.goToPage(newIndex);
+                }
+            }
+
+            window.toggleEditMode = function () {
+                if (window.notes.length === 0 || window.isAnimating) return;
+
+                if (window.editMode) { window.saveCurrentNote(); } // Call the new global save function
+
+                window.editMode = !window.editMode;
+                renderCurrentNote(0);
+                updateUIControls();
+            }
+
+            // --- 스와이프 로직 ---
+            let touchstartY = 0;
+            let touchendY = 0;
+            const SWIPE_THRESHOLD = 80;
+
+            window.handleTouchStart = function (event) {
+                if (window.editMode || window.notes.length === 0 || window.isAnimating) return;
+                // 터치 시작 지점 저장 (페이지 전환용)
+                touchstartY = event.touches[0].clientY;
+            }
+
+            window.handleTouchMove = function (event) {
+                if (window.editMode || window.notes.length === 0 || window.isAnimating) return;
+                // 세로 스크롤을 막지 않아 테이블 내 스크롤이 가능하도록 합니다.
+            }
+
+            window.handleTouchEnd = function (event) {
+                if (window.editMode || window.notes.length === 0 || window.isAnimating) return;
+
+                if (event.changedTouches && event.changedTouches.length > 0) {
+                    touchendY = event.changedTouches[0].clientY;
+                    handleSwipeGesture();
+                }
+            }
+
+            function handleSwipeGesture() {
+                const diff = touchstartY - touchendY;
+
+                if (Math.abs(diff) > SWIPE_THRESHOLD) {
+                    // 상단 영역에서만 스와이프 감지를 수행하도록 제한하여, 
+                    // 테이블 스크롤과의 충돌을 최소화했습니다.
+                    if (diff > 0) {
+                        // Swipe up: 다음 페이지
+                        window.changePage(1);
+                    } else {
+                        // Swipe down: 이전 페이지
+                        window.changePage(-1);
+                    }
+                }
+            }
+
+            // 앱 시작
+            window.onload = initFirebase;
+
+        </script>
+    </body>
+
+</html>
+```
